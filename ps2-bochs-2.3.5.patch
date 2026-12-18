@@ -1,0 +1,1169 @@
+diff -ruNwb ./bochs-2.3.5/Makefile.eeglobal ./bochs-2.3.5-patched/Makefile.eeglobal
+--- ./bochs-2.3.5/Makefile.eeglobal	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/Makefile.eeglobal	2012-03-15 14:20:26 +0000
+@@ -0,0 +1,61 @@
++# _____     ___ ____     ___ ____
++#  ____|   |    ____|   |        | |____|
++# |     ___|   |____ ___|    ____| |    \    PS2DEV Open Source Project.
++#-----------------------------------------------------------------------
++# Copyright 2001-2004, ps2dev - http://www.ps2dev.org
++# Licenced under Academic Free License version 2.0
++# Review ps2sdk README & LICENSE files for further details.
++#
++# $Id$
++
++# Include directories
++EE_INCS := -I$(PS2SDK)/ee/include -I$(PS2SDK)/common/include -I. $(EE_INCS)
++
++# C compiler flags
++EE_CFLAGS := -D_EE -Wall -g -O2 -G0 $(EE_CFLAGS)
++
++# C++ compiler flags
++EE_CXXFLAGS := -D_EE -Wall -g -O2 -G0 $(EE_CXXFLAGS)
++
++# Linker flags
++EE_LDFLAGS := -L$(PS2SDK)/ee/lib $(EE_LDFLAGS)
++
++# Assembler flags
++EE_ASFLAGS := -G0 $(EE_ASFLAGS)
++
++# Link with following libraries.  This is a special case, and instead of
++# allowing the user to override the library order, we always make sure
++# libkernel is the last library to be linked.
++EE_LIBS += -lc -lstdc++ -lg -lkernel
++
++# Externally defined variables: EE_BIN, EE_OBJS, EE_LIB
++
++# These macros can be used to simplify certain build rules.
++EE_C_COMPILE = $(EE_CC) $(EE_CFLAGS) $(EE_INCS)
++EE_CXX_COMPILE = $(EE_CXX) $(EE_CXXFLAGS) $(EE_INCS)
++
++%.o : %.c
++	$(EE_CC) $(EE_CFLAGS) $(EE_INCS) -c $< -o $@
++
++%.o : %.cc
++	$(EE_CXX) $(EE_CXXFLAGS) $(EE_INCS) -c $< -o $@
++
++%.o : %.cpp
++	$(EE_CXX) $(EE_CXXFLAGS) $(EE_INCS) -c $< -o $@
++
++%.o : %.S
++	$(EE_CC) $(EE_CFLAGS) $(EE_INCS) -c $< -o $@
++
++%.o : %.s
++	$(EE_AS) $(EE_ASFLAGS) $< -o $@
++
++$(EE_BIN) : $(EE_OBJS) $(PS2SDK)/ee/startup/crt0.o
++	$(EE_CC) -mno-crt0 -T$(PS2SDK)/ee/startup/linkfile $(EE_CFLAGS) \
++		-o $(EE_BIN) $(PS2SDK)/ee/startup/crt0.o $(EE_OBJS) $(EE_LDFLAGS) $(EE_LIBS)
++
++$(EE_ERL) : $(EE_OBJS)
++	$(EE_CC) -mno-crt0 -o $(EE_ERL) $(EE_OBJS) $(EE_CFLAGS) $(EE_LDFLAGS) -Wl,-r -Wl,-d
++	$(EE_STRIP) --strip-unneeded -R .mdebug.eabi64 -R .reginfo -R .comment $(EE_ERL)
++
++$(EE_LIB) : $(EE_OBJS)
++	$(EE_AR) cru $(EE_LIB) $(EE_OBJS)
+diff -ruNwb ./bochs-2.3.5/Makefile.ps2 ./bochs-2.3.5-patched/Makefile.ps2
+--- ./bochs-2.3.5/Makefile.ps2	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/Makefile.ps2	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,44 @@
++# Makefile Bochs-2.3.5 port by KarasQ <k4rasq@gmail.com>
++# Build makefile for PlayStaion 2
++
++# Output target
++EE_BIN = PS2Bochs.elf
++
++# Dirs with source files
++SRC_DIRS = ./ ./cpu ./fpu ./gui ./instrument/stubs ./iodev ./memory ./ps2 
++
++# Dirs with IRX modules
++IRX_DIRS = ../irx 
++
++# Looking for source files in $(SRC_DIRS)
++SRC_FILES_C = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.c))
++SRC_FILES_CPP = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cpp))
++SRC_FILES_CC = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cc))
++
++EE_IRX	= $(foreach dir,$(IRX_DIRS),$(wildcard $(dir)/*.irx))
++
++# Objects files
++EE_OBJS = $(EE_IRX:.irx=.o) $(SRC_FILES_CC:.cc=.o) $(SRC_FILES_CPP:.cpp=.o) $(SRC_FILES_C:.c=.o)
++EE_LIBS = -lm -lsdl -lsdlmain
++
++EE_INCS = -I$(PS2DEV)/SDL/include -I./ps2 -I./instrument/stubs -I./iodev
++EE_LDFLAGS += -L$(PS2DEV)/SDL/lib
++EE_CXXFLAGS := $(EE_CXXFLAGS) -DEE_DEBUG=0
++
++all: $(EE_BIN) pack
++	@echo "Sucessfully compiled!"
++
++$(EE_IRX:.irx=.s):
++	bin2s $(@:.s=.irx) $@ $(notdir $(@:.s=_irx))
++
++pack:
++	ps2-packer-lite $(EE_BIN) $(EE_BIN:.elf=-packed.elf)
++	
++config: clean
++	cp ../config.h/ps2-config.h config.h
++
++clean:
++	rm -f $(EE_BIN) $(EE_BIN:.elf=-packed.elf) $(EE_OBJS) $(EE_IRX:.irx=.s) config.h
++
++include $(PS2SDK)/samples/Makefile.pref
++include Makefile.eeglobal
+diff -ruNwb ./bochs-2.3.5/Makefile.win32 ./bochs-2.3.5-patched/Makefile.win32
+--- ./bochs-2.3.5/Makefile.win32	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/Makefile.win32	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,53 @@
++# Makefile Bochs-2.3.5 by KarasQ <k4rasq@gmail.com>
++# Build makefile for Win32 and Win32 SDL version
++
++# Output target
++BIN = Bochs.exe
++
++# Set dirs where compiler should look for headers (e.g. libsdl.a)
++LIB_DIRS = ../../../x86/lib
++
++# Set dirs where compiler should look for EXTERNAL headers (e.g. SDL headrs)
++INC_DIRS = $(LIB_DIRS)/include
++
++# Dirs with source files
++SRC_DIRS = ./ ./cpu ./fpu ./gui ./instrument/stubs ./iodev ./memory
++
++# Looking for source files in $(SRC_DIRS)
++SRC_FILES_C = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.c))
++SRC_FILES_CPP = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cpp))
++SRC_FILES_CC = $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.cc))
++
++# Objects files
++OBJS = $(SRC_FILES_CC:.cc=.o) $(SRC_FILES_CPP:.cpp=.o) $(SRC_FILES_C:.c=.o)
++
++# Set dirs where compiler should look for headers
++INCS = -I$(INC_DIRS)/SDL -I./ -I./instrument/stubs -I./iodev
++
++# Compiler flags
++FLAGS = -O2 -D_EXCLUDE_WIN32_
++
++# Linker flags
++LDFLAGS = -mwindows -L$(LIB_DIRS)
++LIBS = -lws2_32 -lwinmm -lcomdlg32 -lcomctl32 -lgdi32 -lm -lmingw32 -lsdlmain -lsdl
++
++all: $(BIN)
++	@echo "Sucessfully compiled!"
++
++# Rules
++
++%.o: %.c
++	gcc $(FLAGS) $(INCS) -c $< -o $@
++%.o: %.cc
++	g++ $(FLAGS) $(INCS) -c $< -o $@
++%.o: %.cpp
++	g++ $(FLAGS) $(INCS) -c $< -o $@
++
++$(BIN): $(OBJS)
++	g++ $(FLAGS) $(INCS) $(LDFLAGS) $(OBJS) -o $(BIN) $(LIBS)
++
++config: clean
++	cp ../config.h/win32-config.h config.h
++	
++clean:
++	rm -f $(BIN) $(OBJS) config.h
+diff -ruNwb ./bochs-2.3.5/bochs.h ./bochs-2.3.5-patched/bochs.h
+--- ./bochs-2.3.5/bochs.h	2007-04-19 16:12:12 +0000
++++ ./bochs-2.3.5-patched/bochs.h	2012-03-15 13:59:30 +0000
+@@ -551,6 +551,12 @@
+     (nativeVar32) = *((Bit32u*)(hostPtr))
+ #define ReadHostQWordFromLittleEndian(hostPtr, nativeVar64) \
+     (nativeVar64) = *((Bit64u*)(hostPtr))
++#define CopyHostWordLittleEndian(hostAddrDst,  hostAddrSrc)  \
++    (* (Bit16u *)(hostAddrDst)) = (* (Bit16u *)(hostAddrSrc));
++#define CopyHostDWordLittleEndian(hostAddrDst,  hostAddrSrc) \
++    (* (Bit32u *)(hostAddrDst)) = (* (Bit32u *)(hostAddrSrc));
++#define CopyHostQWordLittleEndian(hostAddrDst,  hostAddrSrc) \
++    (* (Bit64u *)(hostAddrDst)) = (* (Bit64u *)(hostAddrSrc));
+ 
+ #else
+ 
+@@ -595,6 +601,26 @@
+                     (((Bit64u) ((Bit8u *)(hostPtr))[7])<<56); \
+     }
+ 
++#define CopyHostWordLittleEndian(hostAddrDst, hostAddrSrc) {   \
++    ((Bit8u *)(hostAddrDst))[0] = ((Bit8u *)(hostAddrSrc))[0]; \
++    ((Bit8u *)(hostAddrDst))[1] = ((Bit8u *)(hostAddrSrc))[1]; \
++}
++#define CopyHostDWordLittleEndian(hostAddrDst, hostAddrSrc) {  \
++    ((Bit8u *)(hostAddrDst))[0] = ((Bit8u *)(hostAddrSrc))[0]; \
++    ((Bit8u *)(hostAddrDst))[1] = ((Bit8u *)(hostAddrSrc))[1]; \
++    ((Bit8u *)(hostAddrDst))[2] = ((Bit8u *)(hostAddrSrc))[2]; \
++    ((Bit8u *)(hostAddrDst))[3] = ((Bit8u *)(hostAddrSrc))[3]; \
++}
++#define CopyHostQWordLittleEndian(hostAddrDst, hostAddrSrc) {  \
++    ((Bit8u *)(hostAddrDst))[0] = ((Bit8u *)(hostAddrSrc))[0]; \
++    ((Bit8u *)(hostAddrDst))[1] = ((Bit8u *)(hostAddrSrc))[1]; \
++    ((Bit8u *)(hostAddrDst))[2] = ((Bit8u *)(hostAddrSrc))[2]; \
++    ((Bit8u *)(hostAddrDst))[3] = ((Bit8u *)(hostAddrSrc))[3]; \
++    ((Bit8u *)(hostAddrDst))[4] = ((Bit8u *)(hostAddrSrc))[4]; \
++    ((Bit8u *)(hostAddrDst))[5] = ((Bit8u *)(hostAddrSrc))[5]; \
++    ((Bit8u *)(hostAddrDst))[6] = ((Bit8u *)(hostAddrSrc))[6]; \
++    ((Bit8u *)(hostAddrDst))[7] = ((Bit8u *)(hostAddrSrc))[7]; \
++}
+ #endif
+ 
+ #endif  /* BX_BOCHS_H */
+diff -ruNwb ./bochs-2.3.5/bxversion.h ./bochs-2.3.5-patched/bxversion.h
+--- ./bochs-2.3.5/bxversion.h	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/bxversion.h	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,7 @@
++/////////////////////////////////////////////////////////////////////////
++// This file is checked in as bxversion.h.in.  The configure script
++// substitutes variables and creates bxversion.h.
++/////////////////////////////////////////////////////////////////////////
++
++#define VER_STRING "2.3.5-v2"
++#define REL_STRING "Build for PS2 ported by KarasQ"
+diff -ruNwb ./bochs-2.3.5/config.cc ./bochs-2.3.5-patched/config.cc
+--- ./bochs-2.3.5/config.cc	2007-04-08 15:02:50 +0000
++++ ./bochs-2.3.5-patched/config.cc	2012-03-15 13:59:30 +0000
+@@ -1728,6 +1728,7 @@
+   if (fd == NULL) return -1;
+ 
+   int retval = 0;
++#ifndef _EE
+   do {
+     ret = fgets(line, sizeof(line)-1, fd);
+     line[sizeof(line) - 1] = '\0';
+@@ -1743,6 +1744,39 @@
+     }
+     linenum++;
+   } while (!feof(fd));
++#else
++  // KarasQ: feof or fgets seems to be broken in PS2SDK
++  // so this code is kind of workaround
++
++  bool seekeof = true;
++
++  do {
++    size_t len = 0;
++
++    while ( len < sizeof(line)-1 )
++    {
++      line[len] = fgetc(fd);
++      if ( line[len] < ' ' )
++      {
++         if ( line[len] == EOF )
++            seekeof = false;
++         line[len] = '\0';
++
++         break;
++      }
++      len++;
++    }
++
++    if ( len > 0 ) {
++       sprintf(context, "%s:%u", rcfile, linenum++);
++       if (parse_line_unformatted(context, line) < 0) {
++         retval = -1;
++         break;  // quit parsing after first error
++       }
++    }
++  } while ( seekeof );
++#endif
++
+   fclose(fd);
+   bochsrc_include_count--;
+   return retval;
+diff -ruNwb ./bochs-2.3.5/cpu/extdb.cc ./bochs-2.3.5-patched/cpu/extdb.cc
+--- ./bochs-2.3.5/cpu/extdb.cc	2006-06-25 21:44:46 +0000
++++ ./bochs-2.3.5-patched/cpu/extdb.cc	2012-03-15 13:59:30 +0000
+@@ -2,6 +2,8 @@
+ // $Id: extdb.cc,v 1.21 2006/06/25 21:44:46 sshwarts Exp $
+ /////////////////////////////////////////////////////////////////////////
+ 
++#if !defined(_EE)
++
+ #include "bochs.h"
+ #ifdef WIN32
+ // windows.h included in bochs.h
+@@ -122,3 +124,5 @@
+     bx_external_debugger(BX_CPU_THIS);
+   }
+ }
++
++#endif
+diff -ruNwb ./bochs-2.3.5/cpu/string.cc ./bochs-2.3.5-patched/cpu/string.cc
+--- ./bochs-2.3.5/cpu/string.cc	2007-07-09 15:16:14 +0000
++++ ./bochs-2.3.5-patched/cpu/string.cc	2012-03-15 13:59:30 +0000
+@@ -304,7 +304,7 @@
+ 
+     // Transfer data directly using host addresses
+     for (unsigned j=0; j<count; j++) {
+-      * (Bit16u *) hostAddrDst = * (Bit16u *) hostAddrSrc;
++      CopyHostWordLittleEndian(hostAddrDst, hostAddrSrc);
+       hostAddrDst += pointerDelta;
+       hostAddrSrc += pointerDelta;
+     }
+@@ -442,7 +442,7 @@
+ 
+     // Transfer data directly using host addresses
+     for (unsigned j=0; j<count; j++) {
+-      * (Bit32u *) hostAddrDst = * (Bit32u *) hostAddrSrc;
++      CopyHostDWordLittleEndian(hostAddrDst, hostAddrSrc);
+       hostAddrDst += pointerDelta;
+       hostAddrSrc += pointerDelta;
+     }
+@@ -634,7 +634,7 @@
+ 
+     // Transfer data directly using host addresses
+     for (unsigned j=0; j<count; j++) {
+-      * (Bit16u *) hostAddrDst = val;
++      WriteHostWordToLittleEndian(hostAddrDst, val);
+       hostAddrDst += pointerDelta;
+     }
+ 
+@@ -731,7 +731,7 @@
+ 
+     // Transfer data directly using host addresses
+     for (unsigned j=0; j<count; j++) {
+-      * (Bit32u *) hostAddrDst = val;
++      WriteHostDWordToLittleEndian(hostAddrDst, val);
+       hostAddrDst += pointerDelta;
+     }
+ 
+diff -ruNwb ./bochs-2.3.5/gdbstub.cc ./bochs-2.3.5-patched/gdbstub.cc
+--- ./bochs-2.3.5/gdbstub.cc	2007-02-07 17:53:06 +0000
++++ ./bochs-2.3.5-patched/gdbstub.cc	2012-03-15 13:59:30 +0000
+@@ -18,6 +18,8 @@
+ //  License along with this library; if not, write to the Free Software
+ //  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA
+ 
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
++
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <sys/types.h>
+@@ -937,3 +939,5 @@
+   /* CPU loop */
+   bx_cpu.cpu_loop(0);
+ }
++
++#endif
+diff -ruNwb ./bochs-2.3.5/gui/macintosh.cc ./bochs-2.3.5-patched/gui/macintosh.cc
+--- ./bochs-2.3.5/gui/macintosh.cc	2006-02-21 21:35:08 +0000
++++ ./bochs-2.3.5-patched/gui/macintosh.cc	2012-03-15 13:59:30 +0000
+@@ -32,6 +32,9 @@
+ // Define BX_PLUGGABLE in files that can be compiled into plugins.  For
+ // platforms that require a special tag on exported symbols, BX_PLUGGABLE 
+ // is used to know when we are exporting symbols and when we are importing.
++
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
++
+ #define BX_PLUGGABLE
+ 
+ // BOCHS INCLUDES
+@@ -1712,3 +1715,4 @@
+ {
+ }
+ #endif /* if BX_WITH_MACOS */
++#endif
+diff -ruNwb ./bochs-2.3.5/gui/sdl.cc ./bochs-2.3.5-patched/gui/sdl.cc
+--- ./bochs-2.3.5/gui/sdl.cc	2006-10-15 16:23:09 +0000
++++ ./bochs-2.3.5-patched/gui/sdl.cc	2012-03-15 13:59:30 +0000
+@@ -46,6 +46,13 @@
+ #include "win32dialog.h"
+ #endif
+ 
++#ifdef _EE
++   // KarasQ: SDL_UpdateRect() seems to be broken in PS2 SDL port...
++   // This is kind of workaround, don't know how it will affect graphic.
++   // I think graphic in fullscreen mode will be fine
++   #define SDL_UpdateRect(scrn, x, y, w, h) SDL_Flip(scrn)
++#endif
++
+ class bx_sdl_gui_c : public bx_gui_c {
+ public:
+   bx_sdl_gui_c (void);
+@@ -1379,6 +1386,9 @@
+   SDL_Rect hb_dst;
+   unsigned old_id;
+ 
++  if ( !sdl_screen )
++    return;
++
+   old_id = hb_entry[hbar_id].bmp_id;
+   hb_dst = sdl_bitmaps[old_id]->dst;
+   sdl_bitmaps[old_id]->dst.x = -1;
+diff -ruNwb ./bochs-2.3.5/iodev/cdrom.cc ./bochs-2.3.5-patched/iodev/cdrom.cc
+--- ./bochs-2.3.5/iodev/cdrom.cc	2006-03-26 00:38:57 +0000
++++ ./bochs-2.3.5-patched/iodev/cdrom.cc	2012-03-15 13:59:30 +0000
+@@ -552,7 +552,7 @@
+ cdrom_interface::insert_cdrom(char *dev)
+ {
+   unsigned char buffer[BX_CD_FRAMESIZE];
+-#ifndef WIN32
++#if !defined(WIN32) && !defined(_EE)
+   ssize_t ret;
+ #endif
+ 
+@@ -691,6 +691,12 @@
+     }
+ #ifndef WIN32
+     // do fstat to determine if it's a file or a device, then set using_file.
++#ifdef _EE
++    using_file = ( strncmp(path, "cdfs:", 5) &&
++         (strlen(path) == 5 || strlen(path) == 6) ) ? 0 : 1;
++
++    BX_INFO((using_file ? "Using image file as a PS2CDVD driver." : "Using PS2CDVD direct access."));
++#else
+     struct stat stat_buf;
+     ret = fstat (fd, &stat_buf);
+     if (ret) {
+@@ -704,6 +710,7 @@
+       BX_INFO (("Using direct access for cdrom."));
+     }
+ #endif
++#endif
+ 
+   // I just see if I can read a sector to verify that a
+   // CD is in the drive and readable.
+@@ -1174,7 +1181,13 @@
+   if (using_file) {
+     // return length of the image file
+     struct stat stat_buf;
++#ifndef _EE
+     int ret = fstat (fd, &stat_buf);
++#else
++    int ret = 0;
++    stat_buf.st_size = ::lseek(fd, 0, SEEK_END);
++    ::lseek(fd, 0, SEEK_SET);
++#endif
+     if (ret) {
+        BX_PANIC (("fstat on cdrom image returned err: %s", strerror(errno)));
+     }
+@@ -1467,10 +1480,12 @@
+     }
+ #else
+     pos = lseek(fd, lba*BX_CD_FRAMESIZE, SEEK_SET);
++    //printf("reading pos %i\n", pos);
+     if (pos < 0) {
+       BX_PANIC(("cdrom: read_block: lseek returned error."));
+     } else {
+       n = read(fd, (char*) buf1, BX_CD_FRAMESIZE);
++      //printf("reading %i bytes (%i)!\n", n, BX_CD_FRAMESIZE);
+     }
+ #endif
+   } while ((n != BX_CD_FRAMESIZE) && (--try_count > 0));
+diff -ruNwb ./bochs-2.3.5/iodev/cdrom_amigaos.cc ./bochs-2.3.5-patched/iodev/cdrom_amigaos.cc
+--- ./bochs-2.3.5/iodev/cdrom_amigaos.cc	2006-02-20 21:58:05 +0000
++++ ./bochs-2.3.5-patched/iodev/cdrom_amigaos.cc	2012-03-15 13:59:30 +0000
+@@ -31,6 +31,7 @@
+ // ioctl() calls and such.  Should be fairly easy to add support
+ // for your OS if it is not supported yet.
+ 
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
+ 
+ #include "bochs.h"
+ #include "scsi_commands.h"
+@@ -275,3 +276,6 @@
+ 
+   read_block(buffer, lba, BX_CD_FRAMESIZE);
+ }
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/iodev/cdrom_beos.cc ./bochs-2.3.5-patched/iodev/cdrom_beos.cc
+--- ./bochs-2.3.5/iodev/cdrom_beos.cc	2006-04-27 15:11:45 +0000
++++ ./bochs-2.3.5-patched/iodev/cdrom_beos.cc	2012-03-15 13:59:30 +0000
+@@ -1,6 +1,7 @@
+ /////////////////////////////////////////////////////////////////////////
+ // $Id: cdrom_beos.cc,v 1.2 2006/04/27 15:11:45 sshwarts Exp $
+ /////////////////////////////////////////////////////////////////////////
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
+ 
+ #include <SupportDefs.h>
+ #include <Drivers.h>
+@@ -59,3 +60,6 @@
+ 
+     return st.st_size / block_size;
+ }
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/iodev/cmos.cc ./bochs-2.3.5-patched/iodev/cmos.cc
+--- ./bochs-2.3.5/iodev/cmos.cc	2007-04-03 22:38:47 +0000
++++ ./bochs-2.3.5-patched/iodev/cmos.cc	2012-03-15 13:59:30 +0000
+@@ -30,6 +30,14 @@
+ // is used to know when we are exporting symbols and when we are importing.
+ #define BX_PLUGGABLE
+ 
++#ifdef _EE
++#include "PS2Time.h"
++
++#define localtime(time) PS2Time::Instance()->getLocaltime(time)
++#define time(time)      PS2Time::Instance()->getTime(time)
++
++#endif
++
+ #include "iodev.h"
+ 
+ #define LOG_THIS theCmosDevice->
+diff -ruNwb ./bochs-2.3.5/iodev/floppy.cc ./bochs-2.3.5-patched/iodev/floppy.cc
+--- ./bochs-2.3.5/iodev/floppy.cc	2007-08-21 14:18:16 +0000
++++ ./bochs-2.3.5-patched/iodev/floppy.cc	2012-03-15 14:40:52 +0000
+@@ -59,6 +59,13 @@
+ #include <winioctl.h>
+ }
+ #endif
++
++#ifdef _EE
++   /* KarasQ: Those macros are missing in PS2SDK for this file */
++   #define  S_IFCHR     0x2000
++   #define  S_ISCHR(m)  (((m) & S_IFMT) == S_IFCHR)
++#endif
++
+ #define LOG_THIS theFloppyController->
+ 
+ bx_floppy_ctrl_c *theFloppyController;
+@@ -1720,6 +1727,11 @@
+   } else {
+     ret = fstat(media->fd, &stat_buf);
+   }
++#elif defined(_EE)
++  ret = 0;
++  stat_buf.st_mode = 0 | S_IFREG;
++  stat_buf.st_size = ::lseek(media->fd, 0, SEEK_END);
++  ::lseek(media->fd, 0, SEEK_SET);
+ #else
+   // unix
+   ret = fstat(media->fd, &stat_buf);
+diff -ruNwb ./bochs-2.3.5/iodev/guest2host.cc ./bochs-2.3.5-patched/iodev/guest2host.cc
+--- ./bochs-2.3.5/iodev/guest2host.cc	2006-03-07 18:16:40 +0000
++++ ./bochs-2.3.5-patched/iodev/guest2host.cc	2012-03-15 13:59:30 +0000
+@@ -25,6 +25,7 @@
+ //  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307 USA
+ 
+ 
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
+ 
+ #include "iodev.h"
+ #define LOG_THIS  bx_g2h.
+@@ -139,3 +140,6 @@
+     bx_g2h.s.packet_count = 0; // Ready for next packet
+   }
+ }
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/iodev/hdimage.cc ./bochs-2.3.5-patched/iodev/hdimage.cc
+--- ./bochs-2.3.5/iodev/hdimage.cc	2007-09-04 07:56:09 +0000
++++ ./bochs-2.3.5-patched/iodev/hdimage.cc	2012-03-15 13:59:30 +0000
+@@ -85,7 +85,13 @@
+ #ifndef WIN32
+   /* look at size of image file to calculate disk geometry */
+   struct stat stat_buf;
++#ifndef _EE
+   int ret = fstat(fd, &stat_buf);
++#else
++  int ret = 0;
++  stat_buf.st_size = ::lseek(fd, 0, SEEK_END);
++  ::lseek(fd, 0, SEEK_SET);
++#endif
+   if (ret) {
+     BX_PANIC(("fstat() returns error!"));
+   }
+diff -ruNwb ./bochs-2.3.5/iodev/serial.cc ./bochs-2.3.5-patched/iodev/serial.cc
+--- ./bochs-2.3.5/iodev/serial.cc	2007-04-03 22:38:49 +0000
++++ ./bochs-2.3.5-patched/iodev/serial.cc	2012-03-15 13:59:30 +0000
+@@ -38,7 +38,7 @@
+ #define BX_PLUGGABLE
+ 
+ #include "iodev.h"
+-#ifndef WIN32
++#if !defined(WIN32) && !defined(_EE)
+ #include <sys/socket.h>
+ #include <netinet/in.h>
+ #include <netdb.h>
+@@ -297,6 +297,7 @@
+         BX_SER_THIS mouse_port = i;
+         BX_SER_THIS mouse_type = SIM->get_param_enum(BXPN_MOUSE_TYPE)->get();
+       } else if (!strcmp(mode, "socket")) {
++#ifndef _EE
+         BX_SER_THIS s[i].io_mode = BX_SER_MODE_SOCKET;
+         struct sockaddr_in  sin;
+         struct hostent      *hp;
+@@ -351,6 +352,7 @@
+           BX_INFO(("com%d - inet - socket_id: %d, ip:%s, port:%d", i+1, socket, host, port));
+         }
+         BX_SER_THIS s[i].socket_id = socket;
++#endif
+       } else if (strcmp(mode, "null")) {
+         BX_PANIC(("unknown serial i/o mode"));
+       }
+@@ -1315,7 +1317,7 @@
+       (BX_SER_THIS s[port].fifo_cntl.enable)) {
+     switch (BX_SER_THIS s[port].io_mode) {
+       case BX_SER_MODE_SOCKET:
+-#if defined(SERIAL_ENABLE)
++#if BX_HAVE_SELECT && defined(SERIAL_ENABLE)
+         if (BX_SER_THIS s[port].line_status.rxdata_ready == 0) {
+           tval.tv_sec  = 0;
+           tval.tv_usec = 0;
+diff -ruNwb ./bochs-2.3.5/ltdl.c ./bochs-2.3.5-patched/ltdl.c
+--- ./bochs-2.3.5/ltdl.c	2002-11-01 13:02:15 +0000
++++ ./bochs-2.3.5-patched/ltdl.c	2012-03-15 13:59:30 +0000
+@@ -34,6 +34,8 @@
+ 
+ */
+ 
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
++
+ // ltdlconf.h added for Bochs
+ #include "ltdlconf.h"
+ 
+@@ -4066,3 +4068,6 @@
+ 
+   return place;
+ }
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/main.cc ./bochs-2.3.5-patched/main.cc
+--- ./bochs-2.3.5/main.cc	2007-09-13 09:44:56 +0000
++++ ./bochs-2.3.5-patched/main.cc	2012-03-15 13:59:30 +0000
+@@ -24,6 +24,10 @@
+ //  License along with this library; if not, write to the Free Software
+ //  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307 USA
+ 
++#ifdef _EE
++   #include "PS2Init.h"
++#endif
++
+ #include "bochs.h"
+ #include "cpu/cpu.h"
+ #include "iodev/iodev.h"
+@@ -462,6 +466,28 @@
+ {
+   bx_startup_flags.argc = argc;
+   bx_startup_flags.argv = argv;
++
++#ifdef _EE
++  PS2_Init();
++
++  if ( argc <= 1 )
++  {
++     // Default arguments for PlayStation 2
++     bx_startup_flags.argc = 4;
++     bx_startup_flags.argv = (char **)malloc((bx_startup_flags.argc+1) * sizeof(char *));
++
++     bx_startup_flags.argv[0] = argv[0];
++     bx_startup_flags.argv[1] = "-q";
++     bx_startup_flags.argv[2] = "-f";
++#if EE_DEBUG == 1
++     bx_startup_flags.argv[3] = "bochsrc.txt";
++#else
++     bx_startup_flags.argv[3] = "mass0:/BOCHS/CONFIG/bochsrc.txt";
++#endif
++     bx_startup_flags.argv[4] = NULL;
++  }
++#endif
++
+ #if BX_WITH_SDL && defined(WIN32)
+   // if SDL/win32, try to create a console window.
+   if (!RedirectIOToConsole()) {
+diff -ruNwb ./bochs-2.3.5/memory/misc_mem.cc ./bochs-2.3.5-patched/memory/misc_mem.cc
+--- ./bochs-2.3.5/memory/misc_mem.cc	2007-05-15 12:48:59 +0000
++++ ./bochs-2.3.5-patched/memory/misc_mem.cc	2012-03-15 13:59:30 +0000
+@@ -234,7 +234,13 @@
+     }
+     return;
+   }
++#ifndef _EE
+   ret = fstat(fd, &stat_buf);
++#else
++  ret = 0;
++  stat_buf.st_size = lseek(fd, 0, SEEK_END);
++  lseek(fd, 0, SEEK_SET);
++#endif
+   if (ret) {
+     if (type < 2) {
+       BX_PANIC(( "ROM: couldn't stat ROM image file '%s'.", path));
+diff -ruNwb ./bochs-2.3.5/osdep.cc ./bochs-2.3.5-patched/osdep.cc
+--- ./bochs-2.3.5/osdep.cc	2006-08-07 17:59:15 +0000
++++ ./bochs-2.3.5-patched/osdep.cc	2012-03-15 13:59:30 +0000
+@@ -248,7 +248,12 @@
+ #if !BX_HAVE_MKSTEMP
+ int bx_mkstemp(char *tpl)
+ {
++#ifndef _EE
++  // KarasQ: There is no mktemp in PS2SDK
++  // TODO: replacement for mktemp should be made here.
++  // Don't know how it affect if we miss it here
+   mktemp(tpl);
++#endif
+   return ::open(tpl, O_RDWR | O_CREAT | O_TRUNC
+ #  ifdef O_BINARY
+             | O_BINARY
+diff -ruNwb ./bochs-2.3.5/plex86-interface.cc ./bochs-2.3.5-patched/plex86-interface.cc
+--- ./bochs-2.3.5/plex86-interface.cc	2006-08-31 18:18:14 +0000
++++ ./bochs-2.3.5-patched/plex86-interface.cc	2012-03-15 13:59:30 +0000
+@@ -18,6 +18,7 @@
+ ////  License along with this library; if not, write to the Free Software
+ ////  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307 USA
+ 
++#if !defined(_EXCLUDE_WIN32_) && !defined(_EE)
+ 
+ #include "bochs.h"
+ #include <sys/ioctl.h>
+@@ -446,3 +447,6 @@
+ {
+   return(1); // OK.
+ }
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/ps2/PS2Init.cpp ./bochs-2.3.5-patched/ps2/PS2Init.cpp
+--- ./bochs-2.3.5/ps2/PS2Init.cpp	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/ps2/PS2Init.cpp	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,90 @@
++#include <kernel.h>
++#include <sifrpc.h>
++#include <stdio.h>
++#include <loadfile.h>
++#include <iopcontrol.h>
++#include <iopheap.h>
++#include <sbv_patches.h>
++
++#include "PS2Init.h"
++
++static const unsigned int ModulesNum = 5;
++static char *ModulesList[ModulesNum] =
++{
++   "rom0:XSIO2MAN",
++   "rom0:XMCMAN",
++   "rom0:XMCSERV",
++   "rom0:PADMAN",
++   "rom0:LIBSD"
++};
++
++void PS2_Delay(unsigned int count)
++{
++   for ( unsigned int i = 0; i < count; i++ )
++   {
++      unsigned int ret = 0x1000000;
++      do
++      {
++         asm("nop\n"
++             "nop\n"
++             "nop\n"
++             "nop\n"
++            );
++      } while ( ret-- );
++   }
++}
++
++void PS2_LoadModules(void)
++{
++   int result = 0;
++
++   for ( unsigned int i = 0; i < ModulesNum; i++ )
++   {
++      result = SifLoadModule(ModulesList[i], 0, NULL);
++      printf( result >= 0 ?
++             "Module %s: successfully loaded\n" :
++             "Module %s: failed to load module\n",
++             ModulesList[i] );
++   }
++
++   SifExecModuleBuffer(&cdvd_irx, size_cdvd_irx, 0, NULL, &result);
++   printf( result >= 0 ?
++          "Module cdvd.irx: successfully loaded\n" :
++          "Module cdvd.irx: failed to load module\n" );
++
++   SifExecModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL, &result);
++   printf( result >= 0 ?
++          "Module usbd.irx: successfully loaded\n" :
++          "Module usbd.irx: failed to load module\n" );
++
++   SifExecModuleBuffer(&usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, &result);
++   printf( result >= 0 ?
++          "Module usbhdfsd.irx: successfully loaded\n" :
++          "Module usbhdfsd.irx: failed to load module\n" );
++}
++
++void PS2_Init(void)
++{
++   // KarasQ: If you run through ps2client.exe you should
++   // disable this section
++#if EE_DEBUG == 0
++   SifIopReset("rom0:UDNL rom0:EELOADCNF",0);
++   while(!SifIopSync());
++#endif
++
++   fioExit();
++   SifExitIopHeap();
++   SifLoadFileExit();
++   SifExitRpc();
++   SifExitCmd();
++
++   SifInitRpc(0);
++   FlushCache(0);
++   FlushCache(2);
++
++   sbv_patch_enable_lmb();
++   sbv_patch_disable_prefix_check();
++
++   PS2_LoadModules();
++   PS2_Delay(5);
++}
+diff -ruNwb ./bochs-2.3.5/ps2/PS2Init.h ./bochs-2.3.5-patched/ps2/PS2Init.h
+--- ./bochs-2.3.5/ps2/PS2Init.h	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/ps2/PS2Init.h	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,18 @@
++#ifndef __PLAYSTATION2_H_
++#define __PLAYSTATION2_H_
++
++extern void *cdvd_irx;
++extern int size_cdvd_irx;
++
++extern void *usbd_irx;
++extern int size_usbd_irx;
++
++extern void *usbhdfsd_irx;
++extern int size_usbhdfsd_irx;
++
++void PS2_LoadModules(void);
++void PS2_Delay(unsigned int count);
++void PS2_Init(void);
++
++#endif
++
+diff -ruNwb ./bochs-2.3.5/ps2/PS2Time.cpp ./bochs-2.3.5-patched/ps2/PS2Time.cpp
+--- ./bochs-2.3.5/ps2/PS2Time.cpp	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/ps2/PS2Time.cpp	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,228 @@
++/*
++ *  Copyright (C) 2010  Krystian Karas <k4rasq@gmail.com>
++ *
++ *  I release it for fully free use by anyone, anywhere, for any purpose.
++ *  But I still retain the copyright, so no one else can limit this release.
++ */
++
++#include <libcdvd.h>
++#include <osd_config.h>
++
++#include "PS2Time.h"
++
++// Static data
++const unsigned int PS2Time::MonthsTable[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
++const unsigned int PS2Time::MonthsTableDays[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
++
++PS2Time *PS2Time::m_Instance = 0;
++
++PS2Time::PS2Time() :
++   m_LeapYearsNum(0),
++   m_GMTOffset(0),
++   m_DaylightSaving(-1)
++{
++   if ( UpdatePS2Clock() )
++   {
++      // Set GMT and Daylight Saving
++      m_GMTOffset = configGetTimezone() / 60;
++      m_DaylightSaving = configIsDaylightSavingEnabled();
++
++      // It's necessary to init valid value to get valid time
++      m_PS2Clock.is_leap_year = isLeapYear(m_PS2Clock.year);
++
++      // It's necessary to set leap years value to get valid time
++      setLeapYearsNum(UNIX_START_YEAR, m_PS2Clock.year);
++   }
++}
++
++PS2Time::~PS2Time()
++{
++   if ( m_Instance )
++      delete m_Instance;
++
++   m_Instance = 0;
++}
++
++PS2Time *PS2Time::Instance()
++{
++   if ( !m_Instance )
++      m_Instance = new PS2Time;
++
++   return m_Instance;
++}
++
++bool PS2Time::setLeapYearsNum(int startYear, int endYear)
++{
++   int i = 0;
++
++   if ( startYear > endYear )
++      return false;
++
++   for (i = startYear; i < endYear; i++)
++      if ( isLeapYear(i) ) m_LeapYearsNum++;
++
++   return true;
++}
++
++int PS2Time::getSecFromData(TimeData &date)
++{
++   unsigned int seconds = 0;
++
++   if ( date.month > 1 && date.is_leap_year )
++      seconds += 86400; // 24 hours
++
++   seconds += MonthsTableDays[date.month] * 86400;
++   seconds += (date.day - 1) * 86400;
++   seconds += date.hour * 3600;
++   seconds += date.minute * 60;
++   seconds += date.second;
++
++   return seconds;
++}
++
++time_t PS2Time::getTime(time_t *timer)
++{
++   if ( timer )
++   {
++      *timer = UpdatePS2Clock() ? ((m_PS2Clock.year * 365 - UNIX_START_YEAR * 365) +
++         getLeapYearsNum()) * 24 * 60 * 60 + getSecFromData(m_PS2Clock) : -1;
++      return *timer;
++   }
++   else
++   {
++      return UpdatePS2Clock() ? ((m_PS2Clock.year * 365 - UNIX_START_YEAR * 365) +
++         getLeapYearsNum()) * 24 * 60 * 60 + getSecFromData(m_PS2Clock) : -1;
++   }
++}
++
++
++struct tm *PS2Time::getLocaltime(time_t *timer) {
++   static struct tm PS2_Date;
++
++   if ( UpdatePS2Clock() && !timer )
++   {
++      PS2_Date.tm_sec   = m_PS2Clock.second;
++      PS2_Date.tm_min   = m_PS2Clock.minute;
++      PS2_Date.tm_hour  = m_PS2Clock.hour;
++      PS2_Date.tm_mday  = m_PS2Clock.day;
++      PS2_Date.tm_mon   = m_PS2Clock.month;
++      PS2_Date.tm_year  = m_PS2Clock.year; // !: years since 1900 required
++      PS2_Date.tm_wday  = getWeekDay(PS2_Date.tm_mday, PS2_Date.tm_mon, PS2_Date.tm_year);
++      PS2_Date.tm_yday  = MonthsTableDays[PS2_Date.tm_mon] + PS2_Date.tm_mday;
++      PS2_Date.tm_isdst = m_DaylightSaving;
++
++      // Fixing values
++      PS2_Date.tm_year -= 1900;
++
++      if ( PS2_Date.tm_mon > 1 && m_PS2Clock.is_leap_year )
++         ++PS2_Date.tm_yday;
++   }
++   else if ( timer )
++   {
++      int i;
++      register time_t work = *timer % (24 * 60 * 60);
++
++      PS2_Date.tm_sec   = work % 60; work /= 60;
++      PS2_Date.tm_min   = work % 60;
++      PS2_Date.tm_hour  = work / 60;
++
++      work = *timer / (24 * 60 * 60);
++
++      PS2_Date.tm_wday = (work + 4) % 7;
++
++      for ( i = UNIX_START_YEAR; ; ++i ) {
++         register time_t k = isLeapYear(i) ? 366 : 365;
++
++         if ( work >= k )
++            work -= k;
++         else
++            break;
++      }
++
++      PS2_Date.tm_year = i - 1900;
++      PS2_Date.tm_yday = work;
++      PS2_Date.tm_mday = 1;
++
++      if ( isLeapYear(i) && (work > 58) ) {
++         if ( work == 59 )
++            PS2_Date.tm_mday = 2;
++
++         work -= 1;
++      }
++
++      for ( i = 11; i && (MonthsTableDays[i] > work); --i );
++
++      PS2_Date.tm_mon = i;
++      PS2_Date.tm_mday += work - MonthsTableDays[i];
++   }
++
++   return &PS2_Date;
++}
++
++bool PS2Time::UpdatePS2Clock() {
++   CdvdClock_t Clock;
++
++   if ( !cdReadClock(&Clock) ) {
++      return false;
++   }
++
++   m_PS2Clock.year   = BCD2DEC(Clock.year);         // Warning!: RTC returns year less 2000
++   m_PS2Clock.month  = BCD2DEC(Clock.month) & 0x0F; // Warning!: RTC return month values 1 - 12
++   m_PS2Clock.day    = BCD2DEC(Clock.day) & 0x1F;
++   m_PS2Clock.hour   = BCD2DEC(Clock.hour);         // Warning!: Hour in Japan (GMT + 9)
++   m_PS2Clock.minute = BCD2DEC(Clock.minute);
++   m_PS2Clock.second = BCD2DEC(Clock.second);
++
++   // Fixing warnings
++   m_PS2Clock.hour = (m_PS2Clock.hour - 9) + m_GMTOffset + m_DaylightSaving;
++   m_PS2Clock.year += 2000;
++   m_PS2Clock.month--;
++
++   if ( m_PS2Clock.hour < 0 ) // is day changed?
++   {
++      m_PS2Clock.hour += 24;
++
++      if ( --m_PS2Clock.day == 0 ) // is month changed?
++      {
++         if ( --m_PS2Clock.month < 0 ) // is year changed?
++         {
++            m_PS2Clock.month = 11;
++
++            // So, now we have to fix leap years number and year...
++            if ( m_PS2Clock.is_leap_year || !isLeapYear(m_PS2Clock.year - 1) ) {
++               m_PS2Clock.year--;
++               m_PS2Clock.is_leap_year = false;
++            } else {
++               m_LeapYearsNum--;
++               m_PS2Clock.year--;
++               m_PS2Clock.is_leap_year = true;
++            }
++         }
++
++         // Change day to last day of previous month
++         m_PS2Clock.day = MonthsTable[m_PS2Clock.month];
++
++         // Check if the changed month is not February and it haven't extra day
++         if ( m_PS2Clock.month == 1 && m_PS2Clock.is_leap_year )
++            ++m_PS2Clock.day;
++      }
++   }
++
++   return true;
++}
++
++int PS2Time::getWeekDay(int day, int month, int year)
++{
++   if ( month > 2 )
++      month -= 2;
++   else
++   {
++      month += 10;
++      year--;
++   }
++
++   int w = year / 100;
++   year %= 100;
++
++   return (day + (13 * month - 1) / 5 + year + year / 4 + w / 4 + 5 * w) % 7;
++}
+diff -ruNwb ./bochs-2.3.5/ps2/PS2Time.h ./bochs-2.3.5-patched/ps2/PS2Time.h
+--- ./bochs-2.3.5/ps2/PS2Time.h	1970-01-01 00:00:00 +0000
++++ ./bochs-2.3.5-patched/ps2/PS2Time.h	2012-03-15 13:59:30 +0000
+@@ -0,0 +1,94 @@
++/*
++ *  Copyright (C) 2010  Krystian Karas <k4rasq@gmail.com>
++ *
++ *  I release it for fully free use by anyone, anywhere, for any purpose.
++ *  But I still retain the copyright, so no one else can limit this release.
++ */
++
++#ifndef _LIB_TIME_H_
++#define _LIB_TIME_H_
++
++#include <time.h>
++
++#define UNIX_START_YEAR  1970
++
++#define BCD2DEC(bcd)     ( ((((bcd) >> 4) & 0x0F) * 10) + ((bcd) & 0x0F) )
++
++// Singleton class!
++// use: PS2Time::FunctionName(); or PS2Time::Instance()->FunctionName();
++class PS2Time
++{
++   public:
++      static const unsigned int MonthsTable[];
++      static const unsigned int MonthsTableDays[];
++
++      typedef struct {
++         int year;
++         int month;
++         int day;
++         int hour;
++         int minute;
++         int second;
++         bool is_leap_year;
++      } TimeData;
++
++      /* Function isLeapYear(); checks if year is leap */
++
++      bool isLeapYear(int Year) {
++         return ((Year % 4 == 0 && Year % 100 != 0) || Year % 400 == 0) ? true : false;
++      }
++
++      /* Function setLeapYearsNum() sets numbers of leap years since
++       * startYear to endYear and return false if startYear > endYear
++       * otherwise returns true
++       */
++
++      bool setLeapYearsNum(int startYear, int endYear);
++
++      /* Function getSecFromData() returns number of seconds
++       * since new year to current data.
++       * date need to be set before you call this function!
++       */
++
++      int getSecFromData(TimeData &date);
++
++      /* Function getLeapYearsNum() returns current value of
++       * leap years.
++       */
++
++      int getLeapYearsNum() {
++         return m_LeapYearsNum;
++      }
++
++      /* Function getTime() returns UNIX time (number of seconds
++       * since 1 January of 1970 or other defined in UNIX_START_YEAR)
++       */
++
++      time_t getTime(time_t *t);
++
++      /* Function getLocaltime() fill tm struct with
++       * date values and return address to this structure
++       */
++
++      struct tm *getLocaltime(time_t *t);
++
++      static PS2Time *Instance();
++
++   protected:
++      PS2Time();
++     ~PS2Time();
++
++   private:
++      static PS2Time *m_Instance;
++
++      int m_LeapYearsNum;
++      int m_GMTOffset;
++      int m_DaylightSaving;
++
++      TimeData m_PS2Clock;
++
++      bool UpdatePS2Clock();
++      int getWeekDay(int day, int month, int year);
++};
++
++#endif
