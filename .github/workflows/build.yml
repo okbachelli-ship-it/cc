@@ -81,6 +81,12 @@ jobs:
           if [ -n "$LIBMAIN" ]; then ln -sf "$LIBMAIN" "$PS2DEV/SDL/lib/libsdlmain.a"; fi
           ls -la "$PS2DEV/SDL" "$PS2DEV/SDL/lib"
 
+      - name: Exclude non-PS2 GUI files
+        run: |
+          sed -i '/gui\/win32\.o/d; /gui\/win32dialog\.o/d; /gui\/wx\.o/d; /gui\/wxdialog\.o/d; /gui\/wxmain\.o/d; /gui\/x\.o/d' bochs-2.3.5/Makefile.ps2
+          echo "Remaining GUI entries in Makefile.ps2:"
+          grep -n 'gui/' bochs-2.3.5/Makefile.ps2 | head -30 || true
+
       - name: Compile
         run: |
           export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin"
