@@ -17,11 +17,29 @@ jobs:
       - name: Extract and patch
         run: make extract-src patch-src
 
-      - name: Find bin2s
+      - name: Create bin2s replacement if missing
         run: |
-          echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK"
-          echo "PATH=$PATH"
-          find / -name 'bin2*' -not -path '/proc/*' 2>/dev/null || true
+          export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin"
+          if ! command -v bin2s >/dev/null 2>&1; then
+            cat > /usr/local/bin/bin2s << 'SHIM'
+          #!/bin/sh
+          size=$(wc -c < "$1")
+          cat > "$2" << EOF
+          .section .data
+          .balign 16
+          .global $3
+          $3:
+          .incbin "$1"
+          .global size_$3
+          size_$3:
+          .word $size
+          EOF
+          SHIM
+            chmod +x /usr/local/bin/bin2s
+            echo "bin2s was missing, created shim"
+          else
+            echo "bin2s found: $(command -v bin2s)"
+          fi
 
       - name: Compile
         run: |
