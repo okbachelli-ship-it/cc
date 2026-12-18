@@ -17,10 +17,17 @@ jobs:
       - name: Extract and patch
         run: make extract-src patch-src
 
-      - name: Fix modern compiler errors
+      - name: Fix source for modern compiler and SDK
         run: |
           sed -i 's/getptr()>0/getptr()!=NULL/' bochs-2.3.5/config.cc
-          grep -n 'getptr()' bochs-2.3.5/config.cc | head
+          { echo '#include <fileio.h>'; cat bochs-2.3.5/ps2/PS2Init.cpp; } > /tmp/PS2Init.cpp
+          mv /tmp/PS2Init.cpp bochs-2.3.5/ps2/PS2Init.cpp
+          H=$(find "$PS2SDK" -name libcdvd.h 2>/dev/null | head -n 1)
+          echo "libcdvd.h: $H"
+          if [ -n "$H" ] && ! grep -q 'CdvdClock_t' "$H"; then
+            sed -i 's/CdvdClock_t/sceCdCLOCK/g; s/cdReadClock/sceCdReadClock/g' bochs-2.3.5/ps2/PS2Time.cpp
+            echo "renamed old cdvd clock API"
+          fi
 
       - name: Create bin2s replacement if missing
         run: |
@@ -46,13 +53,67 @@ jobs:
             echo "bin2s found: $(command -v bin2s)"
           fi
 
+      - name: Create packer replacement if missing
+        run: |
+          export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin"
+          if ! command -v ps2-packer-lite >/dev/null 2>&1; then
+            if command -v ps2-packer >/dev/null 2>&1; then
+              printf '#!/bin/sh\nps2-packer "$1" "$2" || cp "$1" "$2"\n' > /usr/local/bin/ps2-packer-lite
+              echo "packer shim uses ps2-packer"
+            else
+              printf '#!/bin/sh\ncp "$1" "$2"\n' > /usr/local/bin/ps2-packer-lite
+              echo "packer shim just copies"
+            fi
+            chmod +x /usr/local/bin/ps2-packer-lite
+          fi
+
+      - name: Setup SDL
+        run: |
+          echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK"
+          SDLH=$(find "$PS2DEV" /usr -name SDL.h 2>/dev/null | head -n 1)
+          LIBSDL=$(find "$PS2DEV" /usr -name libSDL.a 2>/dev/null | head -n 1)
+          LIBMAIN=$(find "$PS2DEV" /usr -name libSDLmain.a 2>/dev/null | head -n 1)
+          echo "SDL.h: $SDLH"
+          echo "libSDL.a: $LIBSDL"
+          echo "libSDLmain.a: $LIBMAIN"
+          find "$PS2DEV" /usr -iname 'libsdl*' 2>/dev/null | head -n 20
+          mkdir -p "$PS2DEV/SDL/lib"
+          if [ -n "$SDLH" ]; then ln -sfn "$(dirname "$SDLH")" "$PS2DEV/SDL/include"; fi
+          if [ -n "$LIBSDL" ]; then ln -sf "$LIBSDL" "$PS2DEV/SDL/lib/libsdl.a"; fi
+          if [ -n "$LIBMAIN" ]; then ln -sf "$LIBMAIN" "$PS2DEV/SDL/lib/libsdlmain.a"; fi
+          ls -la "$PS2DEV/SDL" "$PS2DEV/SDL/lib"
+
       - name: Compile
         run: |
           export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin"
-          make compile-ps2
+          INCS="-I$PS2SDK/ports/include -I$PS2DEV/gsKit/include"
+          export EE_CXXFLAGS="-std=gnu++11 -fpermissive -w -fno-strict-aliasing -fwrapv $INCS"
+          export EE_CFLAGS="-w -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types -fno-strict-aliasing -fwrapv $INCS"
+          export EE_LDFLAGS="-L$PS2SDK/ports/lib -L$PS2DEV/gsKit/lib"
+          LIBDIRS="$PS2SDK/ee/lib $PS2SDK/ports/lib $PS2DEV/gsKit/lib"
+          EXTRA=""
+          for l in gskit dmakit ps2_drivers audsrv pad padx mc mtap patches fileXio fileio cdvd debug; do
+            for d in $LIBDIRS; do
+              if [ -f "$d/lib$l.a" ]; then EXTRA="$EXTRA -l$l"; break; fi
+            done
+          done
+          LIBS="-lm -lsdl"
+          if [ -f "$PS2DEV/SDL/lib/libsdlmain.a" ]; then LIBS="$LIBS -lsdlmain"; fi
+          sed -i "s|^EE_LIBS = .*|EE_LIBS = $LIBS -Wl,--start-group $EXTRA -Wl,--end-group|" bochs-2.3.5/Makefile.ps2
+          grep -n '^EE_LIBS' bochs-2.3.5/Makefile.ps2
+          make compile-ps2 > build.log 2>&1
+          rc=$?
+          tail -n 40 build.log
+          exit $rc
+
+      - name: Error summary
+        if: failure()
+        run: grep -n -E 'error|undefined reference|cannot find|No such file' build.log | head -n 40 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ps2-bochs
-          path: bochs-2.3.5/*.elf
+          path: |
+            bochs-2.3.5/*.elf
+            build.log
