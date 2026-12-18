@@ -27,6 +27,15 @@ jobs:
             echo "renamed old cdvd clock API"
           fi
 
+      - name: Fix PS2Init for new PS2SDK (fioExit -> fileXioExit)
+        run: |
+          # Add fileXio.h include at the top if missing
+          grep -q 'fileXio.h' bochs-2.3.5/ps2/PS2Init.cpp || sed -i '1i #include <fileXio.h>' bochs-2.3.5/ps2/PS2Init.cpp
+          # Replace fioExit() with fileXioExit()
+          sed -i 's/fioExit()/fileXioExit()/g' bochs-2.3.5/ps2/PS2Init.cpp
+          echo "Patched PS2Init.cpp:"
+          head -n 25 bochs-2.3.5/ps2/PS2Init.cpp
+
       - name: Create bin2s replacement if missing
         run: |
           export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin"
@@ -87,8 +96,11 @@ jobs:
           perl -pi -e 's{[ \t]*(?:\./)?iodev/eth_(?:win32|linux|fbsd|tap|tuntap|vde|vnet)\.o\b}{}g' bochs-2.3.5/Makefile.ps2
           perl -pi -e 's{[ \t]*(?:\./)?iodev/sound(?:win|osx|lnx)\.o\b}{}g' bochs-2.3.5/Makefile.ps2
           perl -pi -e 's{[ \t]*(?:\./)?iodev/cdrom_(?:beos|amigaos)\.o\b}{}g' bochs-2.3.5/Makefile.ps2
+          # Extra exclusions for potential future failures
+          perl -pi -e 's{[ \t]*(?:\./)?iodev/serial_raw\.o\b}{}g' bochs-2.3.5/Makefile.ps2
+          perl -pi -e 's{[ \t]*(?:\./)?iodev/vmware(?:3|4)\.o\b}{}g' bochs-2.3.5/Makefile.ps2
           echo "=== Verification ==="
-          grep -nE 'gui/(win32|win32dialog|wx|wxdialog|wxmain|x)\.o|iodev/(eth_(win32|linux|fbsd|tap|tuntap|vde|vnet)|sound(win|osx|lnx)|cdrom_(beos|amigaos))\.o' bochs-2.3.5/Makefile.ps2 || echo "All excluded OK"
+          grep -nE 'gui/(win32|win32dialog|wx|wxdialog|wxmain|x)\.o|iodev/(eth_(win32|linux|fbsd|tap|tuntap|vde|vnet)|sound(win|osx|lnx)|cdrom_(beos|amigaos)|serial_raw|vmware[34])\.o' bochs-2.3.5/Makefile.ps2 || echo "All excluded OK"
 
       - name: Compile
         run: |
