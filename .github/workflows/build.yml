@@ -81,11 +81,18 @@ jobs:
           if [ -n "$LIBMAIN" ]; then ln -sf "$LIBMAIN" "$PS2DEV/SDL/lib/libsdlmain.a"; fi
           ls -la "$PS2DEV/SDL" "$PS2DEV/SDL/lib"
 
-      - name: Exclude non-PS2 GUI files
+      - name: Exclude non-PS2 platform files from build
         run: |
-          sed -i '/gui\/win32\.o/d; /gui\/win32dialog\.o/d; /gui\/wx\.o/d; /gui\/wxdialog\.o/d; /gui\/wxmain\.o/d; /gui\/x\.o/d' bochs-2.3.5/Makefile.ps2
-          echo "Remaining GUI entries in Makefile.ps2:"
-          grep -n 'gui/' bochs-2.3.5/Makefile.ps2 | head -30 || true
+          # GUI backends: Windows, wxWidgets, X11 (PS2 uses SDL only)
+          sed -i -E 's|(^|[[:space:]])(\./)?gui/(win32|win32dialog|wx|wxdialog|wxmain|x)\.o([[:space:]]|$)|\1\4|g' bochs-2.3.5/Makefile.ps2
+          # Network backends: Windows, Linux, FreeBSD, TAP/TUN, VDE (PS2 has no networking in Bochs)
+          sed -i -E 's|(^|[[:space:]])(\./)?iodev/eth_(win32|linux|fbsd|tap|tuntap|vde|vnet)\.o([[:space:]]|$)|\1\4|g' bochs-2.3.5/Makefile.ps2
+          # Sound backends: Windows, macOS, Linux (PS2 has no sound support in Bochs)
+          sed -i -E 's|(^|[[:space:]])(\./)?iodev/sound(win|osx|lnx)\.o([[:space:]]|$)|\1\4|g' bochs-2.3.5/Makefile.ps2
+          # CD-ROM backends: BeOS, AmigaOS (not usable on PS2)
+          sed -i -E 's|(^|[[:space:]])(\./)?iodev/cdrom_(beos|amigaos)\.o([[:space:]]|$)|\1\4|g' bochs-2.3.5/Makefile.ps2
+          echo "=== Verification: remaining problematic entries ==="
+          grep -nE 'gui/(win32|win32dialog|wx|wxdialog|wxmain|x)\.o|iodev/(eth_(win32|linux|fbsd|tap|tuntap|vde|vnet)|sound(win|osx|lnx)|cdrom_(beos|amigaos))\.o' bochs-2.3.5/Makefile.ps2 || echo "All excluded OK"
 
       - name: Compile
         run: |
