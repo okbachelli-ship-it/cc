@@ -17,8 +17,16 @@ jobs:
       - name: Extract and patch
         run: make extract-src patch-src
 
+      - name: Find bin2s
+        run: |
+          echo "PS2DEV=$PS2DEV PS2SDK=$PS2SDK"
+          echo "PATH=$PATH"
+          find / -name 'bin2*' -not -path '/proc/*' 2>/dev/null || true
+
       - name: Compile
-        run: make compile-ps2
+        run: |
+          export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin"
+          make compile-ps2
 
       - uses: actions/upload-artifact@v4
         if: always()
