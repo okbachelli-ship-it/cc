@@ -20,8 +20,6 @@ jobs:
       - name: Fix source for modern compiler and SDK
         run: |
           sed -i 's/getptr()>0/getptr()!=NULL/' bochs-2.3.5/config.cc
-          { echo '#include <fileio.h>'; cat bochs-2.3.5/ps2/PS2Init.cpp; } > /tmp/PS2Init.cpp
-          mv /tmp/PS2Init.cpp bochs-2.3.5/ps2/PS2Init.cpp
           H=$(find "$PS2SDK" -name libcdvd.h 2>/dev/null | head -n 1)
           echo "libcdvd.h: $H"
           if [ -n "$H" ] && ! grep -q 'CdvdClock_t' "$H"; then
@@ -87,8 +85,8 @@ jobs:
         run: |
           export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin"
           INCS="-I$PS2SDK/ports/include -I$PS2DEV/gsKit/include"
-          export EE_CXXFLAGS="-std=gnu++11 -fpermissive -w -fno-strict-aliasing -fwrapv $INCS"
-          export EE_CFLAGS="-w -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types -fno-strict-aliasing -fwrapv $INCS"
+          export EE_CXXFLAGS="-DNEWLIB_PORT_AWARE -std=gnu++11 -fpermissive -w -fno-strict-aliasing -fwrapv $INCS"
+          export EE_CFLAGS="-DNEWLIB_PORT_AWARE -w -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types -fno-strict-aliasing -fwrapv $INCS"
           export EE_LDFLAGS="-L$PS2SDK/ports/lib -L$PS2DEV/gsKit/lib"
           LIBDIRS="$PS2SDK/ee/lib $PS2SDK/ports/lib $PS2DEV/gsKit/lib"
           EXTRA=""
