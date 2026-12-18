@@ -1,0 +1,57 @@
+**************************************************************************************************************
+* PlayStation 2 PS2Bochs-2.3.5 ported by KarasQ
+* My e-mail: <k4rasq@gmail.com>
+* Website: http://ps2dev.karashome.boo.pl
+* 
+* If you have any question, probably the best place to ask one would be:
+* http://psx-scene.com/forums/ps2-homebrew-dev-emu-scene/
+**************************************************************************************************************
+
+To compile PS2Bochs-2.3.5 you have to have SDL library IN your $PS2DEV folder ($PS2DEV/SDL).In SDL library 
+folder should be "include" folder with all SDL headers and "lib" folder with already compiled "libsdl.a" 
+and "libsdlmain.a" libraries.
+
+If you already have SDL in other folder than $PS2DEV/SDL you should made path changes in 
+./bochs-2.3.5/Makefile.ps2 (when source is already donwloaded, extracted and patched of course).
+
+Now you have to run makefile by typeing "make" command.
+Those steps will be done automatically:
+
+1. Download Bochs-2.3.5 source code
+2. Extract source code to "bochs-2.3.5"
+3. Apply patch ./patch/ps2-bochs-2.3.5.patch (patch -d ./bochs-2.3.5 -p2 -i ./patch/ps2-bochs-2.3.5.patch)
+
+If succesfuly done, now you can type "make compile-ps2" or "make compile-win32".
+However, I will describe here only ps2 compilation.
+
+If you typed "make compile-ps2" those steps will be done automatically by 
+running "make -C ./bochs-2.3.5 -f Makefile.ps2 config all" command:
+
+1. Copy configuration file from ./config.h/ps2-config.h to ./bochs-2.3.5 as "config.h"
+2. Start compilation along ./bochs-2.3.5/Makefile.ps2 and ./bochs-2.3.5/Makefile.eeglobal rules.
+
+If your evnrionment is set up properly everything should compile successfully. I compiled PS2 toolchain under 
+Windows XP and MinGW port with MSYS.
+
+**************************************************************************************************************
+Following problems might occure, though:
+**************************************************************************************************************
+
+1. If you running through ps2client make sure you compiled Bochs with EE_DEBUG=1 (defaultly it is set to 0). 
+You can changed this in ./bochs-2.3.5/Makefile.ps2
+
+**************************************************************************************************************
+Development tips:
+**************************************************************************************************************
+
+1. If you would like to do some changes in source code, you better use ./bochs-2.3.5/Makefile.ps2
+instead of ./Makefile to avoid full recompiletion which take some time.
+
+2. If you did some cool changes and you would like to do patch, just use ./Makefile and type
+"make patch-make" it will clean up source folder and produce a ./patch/ps2-bochs-2.3.5-new.patch file
+with all changes to bochs-2.3.5.tar.gz source code. If everything looks fine, just remove "-new" postfix
+in basename of patch, recompile source with a new patch and check out if it works fine. If so share patch 
+with community at http://psx-scene.com/forums/ps2-homebrew-dev-emu-scene/.
+
+Avoid adding to the patch any files that are not required to compilation 
+(like Bochs configuration files, library headers etc)
