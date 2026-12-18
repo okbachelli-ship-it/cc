@@ -17,6 +17,11 @@ jobs:
       - name: Extract and patch
         run: make extract-src patch-src
 
+      - name: Fix modern compiler errors
+        run: |
+          sed -i 's/getptr()>0/getptr()!=NULL/' bochs-2.3.5/config.cc
+          grep -n 'getptr()' bochs-2.3.5/config.cc | head
+
       - name: Create bin2s replacement if missing
         run: |
           export PATH="$PATH:$PS2SDK/bin:$PS2DEV/bin"
