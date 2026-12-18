@@ -1,0 +1,27 @@
+name: build-ps2-bochs
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ps2dev/ps2dev:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: apk add --no-cache wget patch tar make
+
+      - name: Download Bochs 2.3.5 source
+        run: wget -O bochs-2.3.5.tar.gz "https://downloads.sourceforge.net/project/bochs/bochs/2.3.5/bochs-2.3.5.tar.gz"
+
+      - name: Extract and patch
+        run: make extract-src patch-src
+
+      - name: Compile
+        run: make compile-ps2
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ps2-bochs
+          path: bochs-2.3.5/*.elf
